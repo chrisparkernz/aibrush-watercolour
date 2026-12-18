@@ -74,7 +74,9 @@ class Watercolour:
         return np.s_[y:bottom, x:right]
 
     def amount(self, pigment):
-        """Total pigment mass per pixel, both in suspension and on the fibres."""
+        """Total mass per pixel. An RGB triple selects the default pigment."""
+        if not isinstance(pigment, Pigment):
+            pigment = Pigment(pigment)
         if pigment not in self._paints:
             return np.zeros_like(self.water)
         moving, fixed = self._paints[pigment]

@@ -22,6 +22,23 @@ def round_brush(width=14):
 
 
 class WaterTests(unittest.TestCase):
+    def test_rgb_measurement_matches_default_pigment_after_drying(self):
+        page = sheet()
+        rgb = (55, 82, 146)
+        page.stroke([(15, 20), (77, 55)], rgb, round_brush())
+        page.wash(rgb, PATCH, load=.2)
+        page.drop(40, 26, 11, pigment=rgb)
+        before = page.amount(Pigment(rgb))
+        self.assertGreater(before.sum(), 0)
+        np.testing.assert_array_equal(page.amount(rgb), before)
+        page.dry()
+        np.testing.assert_array_equal(page.amount(list(rgb)), page.amount(Pigment(rgb)))
+        self.assertFalse(page.amount(Pigment(rgb, granulation=1)).any())
+
+    def test_invalid_rgb_does_not_look_like_absent_colour(self):
+        with self.assertRaises(ValueError):
+            sheet().amount((300, 0, 0))
+
     def test_drop_on_damp_wash_moves_colour_outwards_and_keeps_the_total(self):
         page = sheet(roughness=0)
         page.wash(BLUE, water=.75)
