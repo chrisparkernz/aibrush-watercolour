@@ -14,7 +14,7 @@ The fork uses AIbrush's existing dependencies. The watercolour engine runs local
 
 ## Paint a wash
 
-Set `$env:PYTHONPATH = (Resolve-Path 'движок').Path` in PowerShell so that Python can import the engine. The following script paints into damp paper, drops in clean water, saves the wet painting and adds a crisp glaze once the sheet has dried.
+Save the following example as `wash.py` in the repository root. It paints into damp paper, drops in clean water, saves a wet checkpoint and adds a glaze once the sheet has dried. Use a fresh folder for outputs you want to keep. Running the script again replaces the checkpoint and PNG.
 
 ```python
 from кисть import Кисть, Pigment, Watercolour
@@ -33,9 +33,74 @@ page.dry()
 page.png("glaze.png")
 ```
 
+Run the script from the repository root in PowerShell. The first command lets Python find the engine. The second runs the example with the project's dependencies.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path 'движок').Path
+uv run --python 3.14 --with-requirements requirements.txt python wash.py
+```
+
+Open `glaze.png` to see the warm stroke across the dry blue. To try a softer crossing, replace the first `page.dry()` with `page.step(2)` and give the second export a different name. To return to the instant after the drop, load `damp.npz` with `page = Watercolour.load("damp.npz")`.
+
 A sheet takes width and height in pixels. The optional `paper` colour is an sRGB triple of integers from 0 to 255. The `roughness` setting ranges from 0 for smooth paper to 1 for a strong surface texture. Using the same seed reproduces both the paper and the sequence of brush contacts.
 
-### Colour and water
+## Choose the edge before painting
+
+There are three separate decisions. The water already on the paper determines where colour can travel. Water on the brush controls how readily a new mark flows. Pigment load controls the amount of colour. For a paler wash with the same wet edge, reduce the load and keep both water settings.
+
+These figures come from one blue stroke on three sheets with the same paper grain. The last column measures how much pigment finished outside the pixels the brush initially touched, as a percentage of the whole stroke.
+
+| Paper before contact | Brush water | Pigment load | Typical use | Colour beyond the stroke |
+| --- | --- | --- | --- | --- |
+| Dry | 0.28 | 0.57 | A defined silhouette | Under 0.01% |
+| Damp, `page.wet(.37)` | 0.28 | 0.57 | An edge with a little give | About 3% |
+| Wet, `page.wet(.74)` | 0.28 | 0.57 | Distant mist or a soft cloud | About 12% |
+
+To repeat the comparison, save this second example as `edges.py` and use its name in the same PowerShell command. It prints the percentage and saves three small PNGs. The fixed brush seed keeps the bristle contact identical. Changing the brush width, pressure, pigment or amount of water changes the figures.
+
+```python
+from кисть import Кисть, Pigment, Watercolour
+
+blue = Pigment((39, 88, 145), granulation=.22, staining=.19)
+brush = Кисть(форма="круглая", ширина=24, шаг=2.08, клочки=.54,
+              запас=64, отставание=.16, сухость=.04)
+path = [(24, 48, 1), (136, 48, 1)]
+for name, water in [("dry", 0), ("damp", .37), ("wet", .74)]:
+    page = Watercolour(160, 96, seed=42, roughness=.46)
+    page.wet(water)
+    page.stroke(path, blue, brush, load=.57, water=.28, seed=2)
+    initial = page.amount(blue)
+    page.dry()
+    outside = page.amount(blue)[initial == 0].sum()
+    print(name, round(float(100 * outside / initial.sum()), 3), "%")
+    page.png(name + ".png")
+```
+
+## Paint a landscape in layers
+
+These are starting points from a 1,800 × 1,080 landscape on warm paper with `roughness=.46`. The widths are pixels at that size.
+
+1. **Reserve the light.** Leave bare paper for snow, the sun and the brightest glints. A white pigment transmits light through the colour already there. It cannot cover a dark wash. Allow a little space around the brightest shapes if the neighbouring paint is wet.
+2. **Float the sky.** Pre-wet the sheet with `page.wet(.72)`. Build the broad colour from pale washes. For a soft cloud, try a round brush 85 pixels wide with `load=.57, water=.28`. Cross it with a narrower rose stroke at `load=.49, water=.36` before drying. Blot the underside with `page.lift(path, brush, strength=.6)` while colour still moves.
+3. **Break up the mountain.** Dry the sheet. Glaze the shaded side in blue. Keep the light face open. Pull short diagonal marks down the rock with a split flat brush such as `Кисть(форма="плоская", ширина=9, клочки=.95, просветы=.29, сухость=.49)`. At brush water 0 the grain interrupts the marks. Try 0.085 for broken streaks or 0.21 for more continuous strokes. Use a dry sheet for each comparison.
+4. **Set the trees at different distances.** Paint distant trees into damp paper and lift a thin strip of mist along their bases. Let that dry. For the nearer trees, taper a round brush from the trunk towards each branch tip. Use little water, around 0.01 to 0.04, so that many crossing strokes keep their shape.
+5. **Reflect the shore.** Pull paler colours down into damp paper beneath the objects that cast them. Break the vertical shapes with a few narrow horizontal lifts, keeping the brightest gaps under the light source. Save a checkpoint before adding the darkest bank.
+
+### If the wash goes wrong
+
+| What you see | What to change |
+| --- | --- |
+| A straight line through the mist | A pre-wetted rectangle ended inside the wash. Extend it past the painted region or taper the wet edge with a clean brush carrying `None` as its colour. |
+| A dark centre where branches meet | Repeated passes add pigment. Reduce the load on each pass. More water can carry the colour farther without making it lighter overall. |
+| Little colour comes off the sheet | Lift earlier or rewet the mark with `page.stroke(path, None, brush, water=.75)`, then lift. Highly staining colour resists removal. A completely dry mark yields nothing. |
+| A glaze disturbs the first layer | Dry fully between passes, use less water on the next brush or increase the first pigment's staining before painting. |
+| A large export looks sharper than the study | Water spreads in pixels. Check a crop at the intended resolution and adjust wetness and brush width before starting the whole sheet. |
+
+For a wide band of mist, you can also wet the paper one row at a time. On a sheet 640 pixels wide, vary `y` from 0 to 99 and call `page.wet(.51 * y / 100, (0, y, 640, y + 1))` for each row. Continue at 0.51 below row 99. This gives the upper edge a gradual transition. Allow for the fact that repeated wetting adds water each time.
+
+In a separate test, a wash of the blue above at `load=.45, water=.8` was lifted with the same path, brush and brush seed at strength 0.85. After 10 steps the lift removed about 81% as much colour as an immediate lift. After 20 steps it removed about 18%, and after 40 it removed none. A deeper pool stays wet longer. Use `page.dry()` whenever the sheet must be completely dry.
+
+## Colour and water
 
 - Pass a pigment or an sRGB triple to `stroke`. Use an existing AIbrush brush and path, including pressure profiles, gestures and dabs. A list of coordinate pairs uses the engine's automatic pressure. A third coordinate sets pressure from 0 to 1.
 - The brush carries independent amounts of water and pigment, both from 0 to 1. Raise `water` to increase flow. Lower `load` to make a paler wash. With zero water on dry paper the brush skips hollows in the grain.
@@ -49,7 +114,7 @@ A sheet takes width and height in pixels. The optional `paper` colour is an sRGB
 - The preview from `page.image()` is a new 8-bit RGB array. The file written by `page.png(path)` is a 16-bit sRGB PNG. Neither operation dries the painting.
 - Resume a snapshot with `page = Watercolour.load("damp.npz")`. A snapshot includes both water fields, individual pigment deposits, suspended pigment, the paper settings and the next brush seed.
 - Give a new sheet a fresh path such as `journal="wash.jsonl"` to record editable brush paths, pigment settings, water, lifting and drying in order. Existing journals are protected from replacement. To repaint a journal, use `page = Watercolour.replay("wash.jsonl")`. Replaying and opening snapshots leave the source files untouched. Watercolour and oil journals use different formats.
-- For measurement, `page.amount(blue)` gives total pigment mass per pixel. Treat the surface water, paper moisture and grain arrays (`water`, `moisture` and `tooth`) as read-only.
+- For measurement, `page.amount(blue)` returns an independent array of total pigment mass per pixel. A plain RGB triple selects the default pigment with granulation 0.2 and staining 0.5. For custom properties, pass the same pigment you painted with. Treat the surface water, paper moisture and grain arrays (`water`, `moisture` and `tooth`) as read-only.
 
 ## Model and limits
 
@@ -61,7 +126,7 @@ Use a limited palette for large prints. Every distinct combination of colour, gr
 
 ## Checks
 
-Run these commands in PowerShell from the repository root to test the solver, brush handling, wet checkpoints, editable journals, PNG export and oil compatibility.
+Run these commands in PowerShell from the repository root to test the solver, brush handling, wet checkpoints, editable journals, PNG export and oil compatibility. The suite also runs the two Python examples above in a temporary folder, resumes the wet checkpoint and checks edge spread across three paper seeds.
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path 'движок').Path

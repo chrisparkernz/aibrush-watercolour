@@ -1,6 +1,6 @@
 # AIbrush with watercolour
 
-This fork adds an absorbent paper surface for watercolour painting and supports native Windows. The existing oil canvas is still available. The [watercolour guide](WATERCOLOUR.md) explains how to paint, let a wash dry, lift colour and resume a wet sheet.
+This fork adds an absorbent paper surface for watercolour painting and supports native Windows. The existing oil canvas is still available. The [watercolour guide](WATERCOLOUR.md) includes a first wash, a [comparison of dry, damp and wet edges](WATERCOLOUR.md#choose-the-edge-before-painting) and a [landscape exercise](WATERCOLOUR.md#paint-a-landscape-in-layers) with brush settings and fixes for common problems.
 
 ![The same blue on dry and wet paper, fine and granular pigments, wet and dry crosses, a backrun and a dry brush](watercolour.png)
 
