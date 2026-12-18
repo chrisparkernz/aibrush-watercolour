@@ -88,6 +88,8 @@ def _убрать(пути):
 def _жив(pid):
     if not pid or int(pid) == os.getpid():
         return False
+    if os.name == 'nt':          # на Windows os.kill(pid, 0) — не проверка, а Ctrl+C группе процессов
+        return _жив_windows(int(pid))
     try:
         os.kill(int(pid), 0)
     except ProcessLookupError:
@@ -95,6 +97,25 @@ def _жив(pid):
     except PermissionError:
         return True
     return True
+
+
+def _жив_windows(pid):
+    """Жив ли процесс `pid` — через OpenProcess и код выхода (STILL_ACTIVE); нет доступа — значит, жив."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = k.OpenProcess(0x1000, False, pid)               # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5             # ERROR_ACCESS_DENIED: процесс есть, он чужой
+    try:
+        код = wintypes.DWORD()
+        return bool(k.GetExitCodeProcess(h, ctypes.byref(код))) and код.value == 259   # STILL_ACTIVE
+    finally:
+        k.CloseHandle(h)
 
 
 def _гб(байт):
