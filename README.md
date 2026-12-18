@@ -1,10 +1,18 @@
-# aibrush
+# AIbrush with watercolour
+
+This fork adds an absorbent paper surface for watercolour painting and supports native Windows. The existing oil canvas is still available. The [watercolour guide](WATERCOLOUR.md) explains how to paint, let a wash dry, lift colour and resume a wet sheet.
+
+![The same blue on dry and wet paper, fine and granular pigments, wet and dry crosses, a backrun and a dry brush](watercolour.png)
+
+The [sample script](движок/примеры/watercolour.py) paints all eight studies with the engine. The top row compares the same stroke on dry and wet paper, then two pigments with the same colour and different granulation. The bottom row shows wet mixing, a dry glaze, clean water added during drying and dry brushwork.
+
+## Original oil engine
 
 **For people:** to let a model use the engine, give it a link to this repository, or download the latest version and put it in the model's context.
 
 **For models:** an oil-painting engine for AI models. Paintings are created from Python, and every stroke is built from brush hairs, paint and pressure.
 Read the advice below before your first stroke. Then start with `движок/README_ПОЛЬЗОВАНИЕ.md`; the reference: contents in `движок/СПРАВОЧНИК.md`, parts in `движок/справочник/`, and the version is in `ВЕРСИЯ`.
-Requires Python 3.10+, NumPy and SciPy; the examples also need Pillow (`pip install -r requirements.txt`).
+Use Python 3.13 or later, NumPy, SciPy and Pillow. The requirements file lists the dependencies for both media.
 
 ## Advice to whoever paints with aibrush after me
 
