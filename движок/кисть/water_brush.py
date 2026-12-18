@@ -1,12 +1,13 @@
 """AIbrush strand contact for water, colour and lifting, without oil impasto."""
 import numpy as np
+from scipy.ndimage import gaussian_filter
 
 from .путь import _путь
 from .пряди import _состав
 from .укладка import _брызги2
 
 
-def impression(points, brush, shape, rng):
+def impression(points, brush, shape, rng, *, motion=False):
     """Return a clipped slice and deposited liquid per unit brush load."""
     width = float(brush.ширина)
     if not np.isfinite(width) or width <= 0:
@@ -58,4 +59,69 @@ def impression(points, brush, shape, rng):
         return None
     mask = contact[top-y0:bottom-y0, left-x0:right-x0]
     # Saturate brush overlap smoothly, including the dwell at a turn.
-    return np.s_[top:bottom, left:right], -np.expm1(-1.8 * mask)
+    hit = np.s_[top:bottom, left:right], -np.expm1(-1.8 * mask)
+    if motion:
+        return *hit, track
+    return hit
+
+
+def water_contact(mask, width):
+    """Clean water wets a slightly wider area than the tips of the bristles."""
+    halo = gaussian_filter(mask, .18 * width, mode="constant")
+    return .4 * mask + .84 * halo, .71 * halo + .29 * gaussian_filter(mask, .065 * width)
+
+
+def _transfer(fields, wet, speed, a, b):
+    """Move mobile colour across one set of parallel faces, leaving dry gaps intact."""
+    gate = np.minimum(wet[a], wet[b])
+    # Each cell sends a fraction in just one direction on this axis. Even at
+    # a turn it cannot give away more than it holds. The other axis follows.
+    forward = np.clip(speed[a], 0, .86) * gate
+    backward = np.clip(-speed[b], 0, .86) * gate
+    for mass in fields:
+        flux = forward * mass[a] - backward * mass[b]
+        mass[a] -= flux
+        mass[b] += flux
+
+
+def push_colour(paints, surface, box, contact, track, width, force):
+    """Sweep the pressure front along the same curved path that wet the paper."""
+    if not force or track["на_месте"]:
+        return
+    moving = [mobile[box] for mobile, _ in paints.values() if mobile[box].any()]
+    if not moving:
+        return
+    wet = np.clip(surface[box] * 4, 0, 1)
+    contact *= wet
+    # Resample by distance so a dense gesture has the same reach as a sparse one.
+    length = track["L"]
+    arc = np.linspace(0, length, max(2, int(np.ceil(length)) + 1))
+    x = np.interp(arc, track["s"], track["x"]) - box[1].start
+    y = np.interp(arc, track["s"], track["y"]) - box[0].start
+    pressure = np.interp(arc, track["s"], track["p"])
+    height, breadth = contact.shape
+    radius = int(np.ceil(width * 1.6))
+    for i, (dx, dy) in enumerate(zip(np.diff(x), np.diff(y))):
+        if pressure[i] <= 0:
+            continue
+        left, right = max(0, int(x[i])-radius), min(breadth, int(x[i])+radius+1)
+        top, bottom = max(0, int(y[i])-radius), min(height, int(y[i])+radius+1)
+        if left >= right or top >= bottom:
+            continue
+        region = np.s_[top:bottom, left:right]
+        film = wet[region]
+        fields = [mass[region] for mass in moving if mass[region].any()]
+        if not fields:
+            continue
+        xx = (np.arange(left, right, dtype=np.float32) - float(x[i])) / width
+        yy = (np.arange(top, bottom, dtype=np.float32)[:, None] - float(y[i])) / width
+        ux, uy = float(dx), float(dy)
+        along = xx * ux + yy * uy
+        across = xx * uy - yy * ux
+        # The brush pushes forward most strongly near the start of the pull.
+        # Colour fans out ahead of the tip and curls back behind it.
+        strength = force * pressure[i] * (.94 - .46 * arc[i] / length)
+        rate = contact[region] * float(strength) * np.exp(-2.73 * along**2)
+        curl = rate * .52 * np.tanh(4 * across) * np.tanh(6 * along)
+        _transfer(fields, film, uy * rate - ux * curl, np.s_[:-1, :], np.s_[1:, :])
+        _transfer(fields, film, ux * rate + uy * curl, np.s_[:, :-1], np.s_[:, 1:])

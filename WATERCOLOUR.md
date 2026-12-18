@@ -76,6 +76,38 @@ for name, water in [("dry", 0), ("damp", .37), ("wet", .74)]:
     page.png(name + ".png")
 ```
 
+## Move colour with clean water
+
+A clean brush can pull one wet wash into another. Start inside the first colour and draw the path across the gap. In the [brush comparison](движок/примеры/water_brush.py), the first brush carries fresh blue, the second adds water, and the last drags blue into ochre.
+
+![The last brush pulls blue across the gap and leaves a darker ochre edge](water-brush.png)
+
+To try this on the damp checkpoint from the first exercise, save the following script as `pull.py` and run it in the same folder as `damp.npz`. It leaves the checkpoint untouched.
+
+```python
+from кисть import Кисть, Watercolour
+
+page = Watercolour.load("damp.npz")
+brush = Кисть(форма="круглая", ширина=76)
+path = [(328, 145, .9), (358, 190, 1), (332, 250, .6)]
+page.water_brush(path, brush, water=.8, force=.9, seed=2)
+page.dry()
+page.png("pull.png")
+```
+
+The moving brush follows the bends in your path. Both controls run from 0 to 1. The default water supply is 0.8 and the default force is 0.84.
+
+| To do this | Use this gesture |
+| --- | --- |
+| Soften the edge without dragging it | Set `force=0`. Water will still spread during drying. |
+| Bring two washes together | Use `force=.9` and brush from the first wash into the second while both are wet. |
+| Move wet colour without adding water | Set `water=0`. The brush can only move loose colour where the water already connects the strokes. |
+| Take colour off the sheet | Use `page.lift(path, brush)`. A moving water brush keeps the pigment on the sheet. |
+
+The brush wets the path and pushes colour during the call. Advancing time with `page.step(5)` lets that colour spread and settle. A single dab just wets the spot. If a previous wash has dried, water can loosen some of it. A pigment with staining set to 1 stays fixed once dry.
+
+The original `page.stroke(path, None, brush)` still lays down clean water under the bristles. The water brush wets a little beyond the bristles as well. Journals record brush direction, water and force so the stroke survives replay.
+
 ## Paint a landscape in layers
 
 These are starting points from a 1,800 × 1,080 landscape on warm paper with `roughness=.46`. The widths are pixels at that size.
@@ -84,7 +116,7 @@ These are starting points from a 1,800 × 1,080 landscape on warm paper with `ro
 2. **Float the sky.** Pre-wet the sheet with `page.wet(.72)`. Build the broad colour from pale washes. For a soft cloud, try a round brush 85 pixels wide with `load=.57, water=.28`. Cross it with a narrower rose stroke at `load=.49, water=.36` before drying. Blot the underside with `page.lift(path, brush, strength=.6)` while colour still moves.
 3. **Break up the mountain.** Dry the sheet. Glaze the shaded side in blue. Keep the light face open. Pull short diagonal marks down the rock with a split flat brush such as `Кисть(форма="плоская", ширина=9, клочки=.95, просветы=.29, сухость=.49)`. At brush water 0 the grain interrupts the marks. Try 0.085 for broken streaks or 0.21 for more continuous strokes. Use a dry sheet for each comparison.
 4. **Set the trees at different distances.** Paint distant trees into damp paper and lift a thin strip of mist along their bases. Let that dry. For the nearer trees, taper a round brush from the trunk towards each branch tip. Use little water, around 0.01 to 0.04, so that many crossing strokes keep their shape.
-5. **Reflect the shore.** Pull paler colours down into damp paper beneath the objects that cast them. Break the vertical shapes with a few narrow horizontal lifts, keeping the brightest gaps under the light source. Save a checkpoint before adding the darkest bank.
+5. **Reflect the shore.** Start the water brush in a wet patch of colour just below the bank. Pull it down the page with `water=.7, force=.65`. A short sideways pass through the wet reflection can suggest a ripple. Leave a few narrow gaps under the light source. Save a checkpoint before adding the darkest bank.
 
 ### If the wash goes wrong
 
@@ -126,7 +158,7 @@ Use a limited palette for large prints. Every distinct combination of colour, gr
 
 ## Checks
 
-Run these commands in PowerShell from the repository root to test the solver, brush handling, wet checkpoints, editable journals, PNG export and oil compatibility. The suite also runs the two Python examples above in a temporary folder, resumes the wet checkpoint and checks edge spread across three paper seeds.
+Run these commands in PowerShell from the repository root to test the solver, brush handling, wet checkpoints, editable journals, PNG export and oil compatibility. The suite runs the Python examples above in a temporary folder, resumes the wet checkpoint and checks edge spread across three paper seeds.
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path 'движок').Path

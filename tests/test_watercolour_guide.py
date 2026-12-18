@@ -23,24 +23,27 @@ class GuideTests(unittest.TestCase):
     def test_run_the_guide_and_resume_its_damp_wash(self):
         guide = (ROOT / "WATERCOLOUR.md").read_text(encoding="utf-8")
         blocks = re.findall(r"^```python\n(.*?)^```", guide, re.MULTILINE | re.DOTALL)
-        self.assertEqual(len(blocks), 2, "Run both the wash and edge examples")
         with tempfile.TemporaryDirectory() as folder:
             def run_example(block):
                 return subprocess.check_output(
                     [sys.executable, "-c", block], cwd=folder, text=True,
                     env={**os.environ, "PYTHONPATH": str(ROOT / "движок")})
 
-            run_example(blocks[0])
+            output = "".join(run_example(block) for block in blocks)
             page = Watercolour.load(Path(folder) / "damp.npz")
             self.assertTrue(page.water.any())
             self.assertTrue(page.moisture.any())
             page.dry()
+            with Image.open(Path(folder) / "pull.png") as image:
+                # The clean downward stroke carries blue beyond the original wash.
+                region = np.s_[198:233, 308:380, 0]
+                self.assertLess(np.asarray(image)[region].mean(), page.image()[region].mean())
             page.stroke([(232, 65), (350, 269)], (220, 104, 29), Кисть(форма="круглая", ширина=90), load=.55)
             page.dry()
             with Image.open(Path(folder) / "glaze.png") as image:
                 np.testing.assert_allclose(np.asarray(image), page.image(), atol=1)
 
-            rows = run_example(blocks[1]).splitlines()
+            rows = output.splitlines()
             readings = {key: float(value) for key, value, unit in
                         (row.split() for row in rows) if unit == "%"}
             for name, value in [("dry", 0), ("damp", 3), ("wet", 12)]:

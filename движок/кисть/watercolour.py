@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from .water_brush import impression
+from .water_brush import impression, push_colour, water_contact
 from .water_flow import paper_tooth, tick
 from .water_journal import new_journal, recorded, replay
 from .краска import ОБРАТНО, ПОЛОС, в_линейный, из_линейного, отражение
@@ -130,9 +130,9 @@ class Watercolour:
         """Even wash over (left, top, right, bottom) or the entire sheet."""
         self._apply(self._box(box), 1., pigment, _unit(water, "water"), _unit(load, "load"))
 
-    def _imprint(self, points, brush, seed):
+    def _imprint(self, points, brush, seed, *, motion=False):
         random = np.random.default_rng([self.seed, self._stroke] if seed is None else _integer(seed))
-        return impression(points, brush, self.water.shape, random)
+        return impression(points, brush, self.water.shape, random, motion=motion)
 
     @recorded
     def stroke(self, points, pigment, brush, *, load=.6, water=.7, seed=None):
@@ -147,6 +147,18 @@ class Watercolour:
             dry = np.maximum(0, 1 - 4 * (water + self.water[box] + self.moisture[box]))
             mask *= np.clip(1 - dry * (.56 - self.tooth[box]), 0, 1)
             self._apply(box, mask, pigment, water, load)
+        self._stroke += 1
+
+    @recorded
+    def water_brush(self, points, brush, *, water=.8, force=.84, seed=None):
+        """Wet the path and push mobile colour along it. Zero force only wets."""
+        water, force = _unit(water, "water"), _unit(force, "force")
+        hit = self._imprint(points, brush, seed, motion=True)
+        if hit is not None:
+            box, mask, track = hit
+            footprint, contact = water_contact(mask, brush.ширина)
+            self._apply(box, footprint, None, water, 0)
+            push_colour(self._paints, self.water, box, contact, track, brush.ширина, force)
         self._stroke += 1
 
     @recorded

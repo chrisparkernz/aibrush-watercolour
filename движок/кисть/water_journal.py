@@ -53,7 +53,7 @@ def replay(path, canvas, pigment):
             raise ValueError("Invalid watercolour header on line 1")
         sheet = canvas(**header["sheet"])
         actions = {fn.__name__: fn for fn in (sheet.wet, sheet.wash, sheet.drop,
-                   sheet.stroke, sheet.lift, sheet.step, sheet.dry)}
+                   sheet.stroke, sheet.water_brush, sheet.lift, sheet.step, sheet.dry)}
         for number, row in enumerate(stream, 2):
             try:
                 event = json.loads(row)
