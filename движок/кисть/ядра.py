@@ -53,6 +53,7 @@ from multiprocessing.connection import wait
 
 import numpy as np
 
+from . import ветвление
 from .краска import разбавить
 from .инструмент import сырое_поле
 from .плитки import по_сетке, Плитки
@@ -74,13 +75,13 @@ _СЛОТЫ = ('_цвет', '_покрытие', '_толщина', '_влажн
 
 def число_ядер(ядра=None):
     """Сколько процессов брать: число из вызова; None — переменная окружения `KIST_CORES`, без неё — ядра машины, не
-    больше 16. 1 — счёт на одном ядре, как прежде."""
+    больше 16. 1 — счёт на одном ядре, как прежде. Без ветвления процессов (Windows) — всегда 1."""
     if ядра is None:
         ядра = os.environ.get('KIST_CORES') or os.cpu_count() or 1
     ядра = int(ядра)
     if ядра < 1:
         raise ValueError('ядра: число процессов от 1')
-    return min(ядра, ПОТОЛОК)
+    return min(ядра, ПОТОЛОК) if ветвление.ЕСТЬ else 1
 
 
 def можно():

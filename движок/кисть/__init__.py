@@ -1,4 +1,12 @@
 """«Кисть» — движок масляного мазка, версия 3: считает каждый волосок и пишет пиксели сам."""
+import os as _os
+import sys as _sys
+
+if _os.name == 'nt':           # Windows: вывод в файл или трубу — в кодировке системы (cp1252), кириллица в ней не пишется
+    for _поток in (_sys.stdout, _sys.stderr):
+        if _поток is not None and hasattr(_поток, 'reconfigure') and (_поток.encoding or '').lower() not in ('utf-8', 'utf8'):
+            _поток.reconfigure(encoding='utf-8', errors='backslashreplace')
+
 from .холст import Холст, Слой
 from .подсказки_вывод import Подсказка
 from .кисть import Кисть, путь_с_нажимом, жест, нажим_вдоль, участки_касания, ломаная, тычок, НАГРУЗКИ

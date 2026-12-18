@@ -47,7 +47,7 @@ from multiprocessing.connection import wait
 
 import numpy as np
 
-from . import распаковка
+from . import распаковка, ветвление
 from .инструмент import Кисть
 from .плитки import Плитки
 from .слой import Слой
@@ -333,6 +333,7 @@ def варианты(х, кусок, n, область, ядра=None, в_пап
     if x1 - x0 < 1 or y1 - y0 < 1:
         raise ValueError(f'варианты: область {tuple(область)} вне холста')
     область = (x0, y0, x1, y1)
+    ветвление.нужно('варианты')
     if not Я.можно():
         raise RuntimeError('варианты: этот процесс — сам процесс счёта (демон), ветвей ему не завести')
     х.досчитать()

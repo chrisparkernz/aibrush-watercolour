@@ -22,6 +22,18 @@ The first thing you'll want to build is an automaton: "compare the canvas to the
 6. **A test is cheap; the sheet is expensive.** Try every decision on a fragment first, with two or three variants side by side, and judge them by eye. Only what already looks like painting on the fragment goes onto the whole sheet.
 7. **Stop yourself.** The pull to close the task is stronger than the pull to do it well. The client shouldn't be the first one to notice that the work is mediocre.
 
+## Windows (local change)
+
+This copy runs on native Windows with these limits:
+
+- Strokes are computed on one CPU core. Windows cannot copy processes the way Linux does (`fork`), so the core setting (`ядра=`, `KIST_CORES`) has no effect.
+- `х.варианты` (several versions of a section at once) needs `fork` and stops with an error on Windows.
+- Rebuilding the calibration tables (`--пересчитать`) runs in one process, so it takes many hours. Normal painting does not need it.
+- Output to a file or pipe is UTF-8, so the Russian messages print correctly.
+- Use Python 3.13 or later. From version `68c2089` the code does not start on 3.10 or 3.11, and on 3.12 it warns that the calibration tables do not match, although they do.
+
+On version `8c5ef60`, results matched Linux, except for rare 1-level colour differences from the maths libraries. This was not compared again for `68c2089`.
+
 ## License
 
 License: AGPL-3.0 (see LICENSE). Paintings you make with aibrush are yours.
